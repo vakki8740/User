@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0f0f0f;
+      color: #fff;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 { color: #00ff7f; }
+    .container {
+      background: #1a1a1a;
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 0 15px rgba(0,255,127,0.25);
+      margin-bottom: 30px;
+    }
+    label { display:block; margin:10px 0 5px; }
+    input[type="text"], input[type="file"] {
+      width: 100%; padding: 8px;
+      border: none; border-radius: 6px;
+    }
+    button {
+      background: #00cc66; border: none;
+      padding: 10px 15px;
+      border-radius: 8px;
+      color: white; cursor: pointer;
+      margin-top: 10px;
+    }
+    .user-box {
+      background: #222; margin: 10px 0; padding: 15px; border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>⚙️ Admin Panel</h1>
+
+  <!-- 🔹 Settings Section -->
+  <div class="container">
+    <h2>🛠 Update Tournament Settings</h2>
+    <label>Tournament Name</label>
+    <input type="text" id="nameInput" placeholder="Enter Tournament Name">
+
+    <label>UPI ID</label>
+    <input type="text" id="upiInput" placeholder="example@upi">
+
+    <label>Logo</label>
+    <input type="file" id="logoUpload" accept="image/*">
+
+    <label>QR Code</label>
+    <input type="file" id="qrUpload" accept="image/*">
+
+    <button id="saveBtn">💾 Save Settings</button>
+  </div>
+
+  <!-- 🔹 User Payments -->
+  <div class="container">
+    <h2>📋 User Payments</h2>
+    <div id="paymentsList">Loading...</div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-database.js";
+    import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-storage.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBGzwLIeQsgkoSd8uHunzBoH_osO9Etu1w",
+      authDomain: "tournament-bot-59b94.firebaseapp.com",
+      databaseURL: "https://tournament-bot-59b94-default-rtdb.firebaseio.com",
+      projectId: "tournament-bot-59b94",
+      storageBucket: "tournament-bot-59b94.firebasestorage.app",
+      messagingSenderId: "366077374761",
+      appId: "1:366077374761:web:7118a0b0cd11b472500738",
+      measurementId: "G-43RL6V2LWJ"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const storage = getStorage(app);
+
+    const nameInput = document.getElementById('nameInput');
+    const upiInput = document.getElementById('upiInput');
+    const logoUpload = document.getElementById('logoUpload');
+    const qrUpload = document.getElementById('qrUpload');
+    const saveBtn = document.getElementById('saveBtn');
+    const paymentsList = document.getElementById('paymentsList');
+
+    // 🔹 Load existing settings
+    onValue(ref(db, "settings"), snap => {
+      const data = snap.val();
+      if(data){
+        nameInput.value = data.name || "";
+        upiInput.value = data.upi || "";
+      }
+    });
+
+    // 🔹 Save new settings
+    saveBtn.addEventListener('click', async () => {
+      try {
+        let logoURL = "";
+        let qrURL = "";
+
+        if (logoUpload.files.length > 0) {
+          const logoRef = sRef(storage, 'admin/logo_' + Date.now());
+          await uploadBytes(logoRef, logoUpload.files[0]);
+          logoURL = await getDownloadURL(logoRef);
+        }
+
+        if (qrUpload.files.length > 0) {
+          const qrRef = sRef(storage, 'admin/qr_' + Date.now());
+          await uploadBytes(qrRef, qrUpload.files[0]);
+          qrURL = await getDownloadURL(qrRef);
+        }
+
+        await set(ref(db, "settings"), {
+          name: nameInput.value,
+          upi: upiInput.value,
+          logo: logoURL || null,
+          qr: qrURL || null
+        });
+
+        alert("✅ Settings Updated!");
+      } catch (e) {
+        alert("❌ Error: " + e.message);
+      }
+    });
+
+    // 🔹 Show User Payments
+    onValue(ref(db, "payments"), snap => {
+      const data = snap.val();
+      paymentsList.innerHTML = "";
+      if(data){
+        Object.values(data).forEach(p => {
+          const div = document.createElement('div');
+          div.className = "user-box";
+          div.innerHTML = `
+            <p><b>UTR:</b> ${p.utr}</p>
+            <p><b>Time:</b> ${p.time}</p>
+          `;
+          paymentsList.appendChild(div);
+        });
+      } else {
+        paymentsList.innerHTML = "<p>No Payments Yet</p>";
+      }
+    });
+  </script>
+</body>
+</html>
